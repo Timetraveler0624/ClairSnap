@@ -170,7 +170,7 @@ sealed class CaptureOverlay : Form
 
     void DrawHint(Graphics g)
     {
-        string text = L.T("拖动框选    回车 截整屏    Esc 退出", "Drag to select    Enter  whole screen    Esc  exit");
+        string text = L.T("拖动框选    左键双击 / 回车 截整屏    Esc 退出", "Drag to select    Double-click / Enter  whole screen    Esc  exit");
         var size = TextRenderer.MeasureText(g, text, UiFont, Size.Empty, TextFormatFlags.NoPadding);
         int padX = (int)(16 * S), padY = (int)(9 * S);
         // 提示放在鼠标所在那块屏的正上方，多屏时不会落在两块屏的接缝上。

@@ -5,7 +5,7 @@ namespace ClairSnap;
 
 /// <summary>
 /// 贴图：把截图钉在屏幕最上层。
-/// 拖动移动；滚轮缩放；Ctrl + 滚轮调透明度；双击或 Esc 关闭；右键菜单里有复制、保存。
+/// 拖动移动；滚轮缩放；Ctrl + 滚轮调透明度；右上角 ×、双击或 Esc 关闭；右键菜单里有复制、保存、关闭全部。
 /// </summary>
 sealed class PinForm : Form
 {
@@ -17,6 +17,8 @@ sealed class PinForm : Form
     string? badge;
     readonly System.Windows.Forms.Timer badgeTimer = new() { Interval = 900 };
     Font? badgeFont;
+    // 右上角的关闭按钮：鼠标进到贴图里才出现。
+    bool hover, hoverClose, pressClose;
 
     public PinForm(Bitmap image, Rectangle onScreen, Settings settings)
     {
@@ -71,7 +73,40 @@ sealed class PinForm : Form
         menu.Items.Add(opacity);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(L.T("关闭", "Close"), null, (_, _) => Close());
+        var closeAll = new ToolStripMenuItem(L.T("关闭全部贴图", "Close all pins"), null, (_, _) => CloseAll());
+        menu.Items.Add(closeAll);
+        menu.Opening += (_, _) => closeAll.Visible = Application.OpenForms.OfType<PinForm>().Count() > 1;
         return menu;
+    }
+
+    public static void CloseAll()
+    {
+        foreach (var p in Application.OpenForms.OfType<PinForm>().ToList()) p.Close();
+    }
+
+    Rectangle CloseRect
+    {
+        get
+        {
+            float s = DeviceDpi / 96f;
+            int size = Math.Min((int)(22 * s), Math.Min(Width, Height) / 3);
+            int m = (int)(6 * s);
+            return new Rectangle(Width - size - m, m, size, size);
+        }
+    }
+
+    void DrawClose(Graphics g)
+    {
+        var r = CloseRect;
+        if (r.Width < 10) return;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var brush = new SolidBrush(Color.FromArgb(hoverClose ? 235 : 150, Ui.Ink)))
+            g.FillEllipse(brush, r);
+        float c = r.Width * 0.18f;
+        float x0 = r.Left + r.Width / 2f, y0 = r.Top + r.Height / 2f;
+        using var pen = new Pen(Ui.Light, Math.Max(1.4f, r.Width / 14f)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        g.DrawLine(pen, x0 - c, y0 - c, x0 + c, y0 + c);
+        g.DrawLine(pen, x0 - c, y0 + c, x0 + c, y0 - c);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -96,6 +131,7 @@ sealed class PinForm : Form
             g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
 
         if (badge != null) DrawBadge(g);
+        if (hover) DrawClose(g);
     }
 
     void DrawBadge(Graphics g)
@@ -158,6 +194,7 @@ sealed class PinForm : Form
     {
         base.OnMouseDown(e);
         if (e.Button != MouseButtons.Left) return;
+        if (hover && CloseRect.Contains(e.Location)) { pressClose = true; return; }
         dragging = true;
         dragFrom = e.Location;
     }
@@ -165,19 +202,39 @@ sealed class PinForm : Form
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        if (dragging) Location = new Point(Left + e.X - dragFrom.X, Top + e.Y - dragFrom.Y);
+        if (dragging) { Location = new Point(Left + e.X - dragFrom.X, Top + e.Y - dragFrom.Y); return; }
+        bool overClose = CloseRect.Contains(e.Location);
+        if (!hover || overClose != hoverClose)
+        {
+            hover = true;
+            hoverClose = overClose;
+            Cursor = overClose ? Cursors.Hand : Cursors.SizeAll;
+            Invalidate(CloseRect);
+        }
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        base.OnMouseLeave(e);
+        hover = hoverClose = false;
+        Invalidate(CloseRect);
     }
 
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
         dragging = false;
+        if (pressClose)
+        {
+            pressClose = false;
+            if (CloseRect.Contains(e.Location)) Close();
+        }
     }
 
     protected override void OnMouseDoubleClick(MouseEventArgs e)
     {
         base.OnMouseDoubleClick(e);
-        if (e.Button == MouseButtons.Left) Close();
+        if (e.Button == MouseButtons.Left && !CloseRect.Contains(e.Location)) Close();
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

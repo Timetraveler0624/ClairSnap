@@ -25,6 +25,9 @@ sealed class SettingsForm : Form
     readonly Label modelInfo = new() { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 6) };
     readonly Label engineInfo = new() { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 6), MaximumSize = new Size(360, 0) };
     readonly Button refreshBtn = Ui.Button("");
+    readonly Button revealBtn = Ui.Button("");
+    /// <summary>界面上正在显示哪个接口地址的 Key / 模型（规范化后）。</summary>
+    string profileUrl = "";
     readonly TableLayoutPanel grid;
     readonly List<Control> llmRows = new();
 
@@ -58,6 +61,12 @@ sealed class SettingsForm : Form
         var folderBtn = Ui.Button("…");
         folderBtn.Click += (_, _) => PickFolder();
         refreshBtn.Click += async (_, _) => await RefreshModelsAsync();
+        revealBtn.Text = L.T("显示", "Show");
+        revealBtn.Click += (_, _) =>
+        {
+            keyBox.UseSystemPasswordChar = !keyBox.UseSystemPasswordChar;
+            revealBtn.Text = keyBox.UseSystemPasswordChar ? L.T("显示", "Show") : L.T("隐藏", "Hide");
+        };
 
         Section(L.T("截图", "Capture"));
         Row(L.T("快捷键", "Shortcut"), hotkeyBox);
@@ -75,7 +84,7 @@ sealed class SettingsForm : Form
         Row("", engineInfo);
         llmRows.AddRange(Row(L.T("服务商", "Provider"), presetBox));
         llmRows.AddRange(Row(L.T("接口地址", "Base URL"), urlBox));
-        llmRows.AddRange(Row("API Key", keyBox));
+        llmRows.AddRange(Row("API Key", Inline(keyBox, revealBtn)));
         llmRows.AddRange(Row(L.T("模型", "Model"), Inline(modelBox, refreshBtn)));
         llmRows.AddRange(Row("", modelInfo));
         llmRows.AddRange(Row(L.T("思考强度", "Reasoning"), effortBox));
@@ -126,9 +135,13 @@ sealed class SettingsForm : Form
         presetBox.SelectionChangeCommitted += (_, _) =>
         {
             if (presetBox.SelectedItem is Llm.Preset { Url.Length: > 0 } p) urlBox.Text = p.Url;
+            SwitchProfile();
         };
         urlBox.TextChanged += (_, _) => SyncPreset();
+        // 手动改地址时，等离开输入框再换，免得每敲一个字就换一次。
+        urlBox.Leave += (_, _) => SwitchProfile();
 
+        profileUrl = Settings.NormalizeUrl(settings.BaseUrl);
         keyBox.Text = settings.ApiKey;
         FillModels(settings.Model);
         modelBox.TextChanged += (_, _) => UpdateModelInfo();
@@ -238,6 +251,36 @@ sealed class SettingsForm : Form
         presetBox.SelectedItem = match ?? presetBox.Items[^1];
     }
 
+    // ───────────── 每个服务商各存一份 Key 和模型 ─────────────
+
+    /// <summary>把界面上当前的 Key / 模型记到 profileUrl 名下。</summary>
+    void StashProfile()
+    {
+        if (profileUrl.Length == 0) return;
+        Result.Providers[profileUrl] = new ProviderProfile
+        {
+            ApiKeyProtected = Settings.Protect(keyBox.Text.Trim()),
+            Model = modelBox.Text.Trim(),
+            Effort = (effortBox.SelectedItem as Item)?.Value ?? "",
+            Models = Result.Models,
+        };
+    }
+
+    /// <summary>接口地址变了：先把旧的那份收好，再换上新地址自己的（没有就空着）。</summary>
+    void SwitchProfile()
+    {
+        var url = Settings.NormalizeUrl(urlBox.Text);
+        if (url == profileUrl) return;
+        StashProfile();
+        profileUrl = url;
+        var p = Result.Providers.GetValueOrDefault(url) ?? new ProviderProfile();
+        keyBox.Text = Settings.Unprotect(p.ApiKeyProtected);
+        Result.Models = p.Models;
+        Result.Effort = p.Effort;
+        effortBox.SelectedItem = null;
+        FillModels(p.Model);
+    }
+
     // ───────────── 模型与思考强度 ─────────────
 
     void FillModels(string current)
@@ -278,6 +321,7 @@ sealed class SettingsForm : Form
 
     async Task RefreshModelsAsync()
     {
+        SwitchProfile();
         refreshBtn.Enabled = false;
         modelInfo.Text = L.T("读取中…", "Loading…");
         try
@@ -315,6 +359,7 @@ sealed class SettingsForm : Form
 
     void Commit()
     {
+        SwitchProfile();
         var capture = hotkeyBox.Combo;
         var translate = translateHotkeyBox.Combo;
         if (!CheckHotkey(capture, false) || !CheckHotkey(translate, true)) return;
@@ -340,6 +385,7 @@ sealed class SettingsForm : Form
         Result.ApiKey = keyBox.Text.Trim();
         Result.Model = modelBox.Text.Trim();
         Result.Effort = (effortBox.SelectedItem as Item)?.Value ?? "";
+        StashProfile();
         Result.UiLanguage = Value(uiLangBox);
         try { AutoStart.Enabled = autoStartBox.Checked; } catch (Exception ex) { Log.Error("autostart", ex); }
 

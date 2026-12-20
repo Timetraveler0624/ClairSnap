@@ -18,10 +18,19 @@ public sealed class ModelInfo
     public string? DefaultEffort { get; set; }
 }
 
+/// <summary>某个接口地址下存的 Key、模型和模型列表。切换服务商时各自归位，不串用。</summary>
+public sealed class ProviderProfile
+{
+    public string ApiKeyProtected { get; set; } = "";
+    public string Model { get; set; } = "";
+    public string Effort { get; set; } = "";
+    public List<ModelInfo> Models { get; set; } = new();
+}
+
 public sealed class Settings
 {
     public const Keys DefaultHotkey = Keys.Alt | Keys.Shift | Keys.A;
-    public const Keys DefaultTranslateHotkey = Keys.Alt | Keys.Shift | Keys.T;
+    public const Keys DefaultTranslateHotkey = Keys.Alt | Keys.S;
 
     public const string EngineFree = "free";
     public const string EngineLlm = "llm";
@@ -46,6 +55,8 @@ public sealed class Settings
     /// <summary>空字符串 = 不发送 reasoning_effort。</summary>
     public string Effort { get; set; } = "";
     public List<ModelInfo> Models { get; set; } = new();
+    /// <summary>各服务商的配置，键是规范化后的接口地址。上面几项是当前在用的那一份。</summary>
+    public Dictionary<string, ProviderProfile> Providers { get; set; } = new();
 
     // ── 界面 ──
     /// <summary>auto / zh / en</summary>
@@ -74,6 +85,19 @@ public sealed class Settings
     [JsonIgnore]
     public bool UseLlm => Engine == EngineLlm;
 
+    public static string NormalizeUrl(string url) => url.Trim().TrimEnd('/').ToLowerInvariant();
+
+    public static string Protect(string plain) => string.IsNullOrEmpty(plain)
+        ? ""
+        : Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(plain), null, DataProtectionScope.CurrentUser));
+
+    public static string Unprotect(string blob)
+    {
+        if (string.IsNullOrEmpty(blob)) return "";
+        try { return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(blob), null, DataProtectionScope.CurrentUser)); }
+        catch { return ""; }
+    }
+
     [JsonIgnore]
     public string SaveFolderOrDefault => string.IsNullOrWhiteSpace(SaveFolder) ? DefaultSaveFolder : SaveFolder;
 
@@ -81,22 +105,8 @@ public sealed class Settings
     [JsonIgnore]
     public string ApiKey
     {
-        get
-        {
-            if (string.IsNullOrEmpty(ApiKeyProtected)) return "";
-            try
-            {
-                var bytes = ProtectedData.Unprotect(Convert.FromBase64String(ApiKeyProtected), null, DataProtectionScope.CurrentUser);
-                return Encoding.UTF8.GetString(bytes);
-            }
-            catch { return ""; }
-        }
-        set
-        {
-            ApiKeyProtected = string.IsNullOrEmpty(value)
-                ? ""
-                : Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(value), null, DataProtectionScope.CurrentUser));
-        }
+        get => Unprotect(ApiKeyProtected);
+        set => ApiKeyProtected = Protect(value);
     }
 
     public static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClairSnap");
@@ -129,6 +139,10 @@ public sealed class Settings
         // 旧版（0.1）迁移：填过 Key 的用户继续用大模型；目标语言从显示名改成代码。
         s.Engine ??= string.IsNullOrEmpty(s.ApiKeyProtected) ? EngineFree : EngineLlm;
         s.TargetLanguage = Lang.Migrate(s.TargetLanguage);
+        // 按服务商分开存 Key 之前的设置：把当前这份归到它的地址下。
+        s.Providers ??= new();
+        if (!string.IsNullOrWhiteSpace(s.BaseUrl) && !s.Providers.ContainsKey(NormalizeUrl(s.BaseUrl)))
+            s.Providers[NormalizeUrl(s.BaseUrl)] = new() { ApiKeyProtected = s.ApiKeyProtected, Model = s.Model, Effort = s.Effort, Models = s.Models };
         return s;
     }
 
