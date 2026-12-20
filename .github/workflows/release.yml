@@ -1,4 +1,4 @@
-name: Release
+﻿name: Release
 
 # 推到 master 或提 PR 时只构建（检查能不能编过）；推一个 v* 标签（比如 v1.0.0）会构建两个版本并发布到 GitHub Releases。
 on:
@@ -15,9 +15,9 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: "10.0.x"
 
