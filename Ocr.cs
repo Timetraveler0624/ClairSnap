@@ -1,4 +1,4 @@
-using System.Drawing.Drawing2D;
+﻿using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Text;
 using Windows.Globalization;
@@ -7,15 +7,38 @@ using Windows.Media.Ocr;
 
 namespace ClairSnap;
 
-/// <summary>Windows 自带的离线 OCR（Windows.Media.Ocr）。</summary>
+/// <summary>Windows 自带的离线 OCR（Windows.Media.Ocr）。识别语言取决于系统装了哪些语言包。</summary>
 static class Ocr
 {
-    public static async Task<string> RecognizeAsync(Bitmap source)
+    /// <summary>系统里可用的 OCR 语言：(标签, 显示名)。</summary>
+    public static List<(string Tag, string Name)> Languages()
     {
-        var zh = OcrEngine.TryCreateFromLanguage(new Language("zh-Hans-CN"));
-        var en = OcrEngine.TryCreateFromLanguage(new Language("en-US"));
-        var main = zh ?? OcrEngine.TryCreateFromUserProfileLanguages()
-                   ?? throw new InvalidOperationException("这台电脑没有可用的 OCR 语言包");
+        try
+        {
+            return OcrEngine.AvailableRecognizerLanguages.Select(l => (l.LanguageTag, l.NativeName)).ToList();
+        }
+        catch { return new(); }
+    }
+
+    static OcrEngine? Create(string tag)
+    {
+        try { return OcrEngine.TryCreateFromLanguage(new Language(tag)); } catch { return null; }
+    }
+
+    /// <summary>自动：有中文用中文（中文引擎也认得西文），否则按系统语言。</summary>
+    static OcrEngine? PickEngine(string setting)
+    {
+        if (!string.IsNullOrEmpty(setting) && Create(setting) is { } chosen) return chosen;
+        var langs = Languages();
+        var zh = langs.FirstOrDefault(l => l.Tag.StartsWith("zh", StringComparison.OrdinalIgnoreCase)).Tag;
+        return (zh != null ? Create(zh) : null) ?? OcrEngine.TryCreateFromUserProfileLanguages();
+    }
+
+    public static async Task<string> RecognizeAsync(Bitmap source, string languageSetting)
+    {
+        var main = PickEngine(languageSetting) ?? throw new InvalidOperationException(L.T(
+            "这台电脑没有可用的 OCR 语言包。在「设置 → 时间和语言 → 语言和区域」里添加语言即可。",
+            "No OCR language is installed. Add a language in Settings → Time & language → Language & region."));
 
         // 屏幕文字通常很小，放大两倍识别率明显更好；同时不能超过引擎的尺寸上限。
         double scale = Math.Min(2.0, (double)OcrEngine.MaxImageDimension / Math.Max(source.Width, source.Height));
@@ -31,8 +54,10 @@ static class Ocr
         var mainResult = await main.RecognizeAsync(soft);
         var lines = mainResult.Lines.Select(l => (Text: JoinWords(l.Words.Select(w => w.Text)), Box: Bounds(l))).ToList();
 
-        // 中文引擎认西文很差（Clair → CIair，2.0 → 2，0）。纯西文的行，换成英文引擎在同一高度认出的那一行。
-        if (en != null && zh != null && lines.Any(l => !l.Text.Any(IsHan)))
+        // 中日韩引擎认西文很差（Clair → CIair，2.0 → 2，0）。纯西文的行，换成英文引擎在同一位置认出的那一行。
+        bool cjkMain = main.RecognizerLanguage.LanguageTag is var tag && (tag.StartsWith("zh") || tag.StartsWith("ja") || tag.StartsWith("ko"));
+        var en = cjkMain ? Create("en-US") ?? Create("en-GB") : null;
+        if (en != null && lines.Any(l => !l.Text.Any(IsHan)))
         {
             var enLines = (await en.RecognizeAsync(soft)).Lines.Select(l => (Text: l.Text, Box: Bounds(l))).ToList();
             for (int i = 0; i < lines.Count; i++)
@@ -43,7 +68,22 @@ static class Ocr
                     lines[i] = (best.Text, lines[i].Box);
             }
         }
-        return string.Join("\r\n", lines.Select(l => l.Text));
+
+        // 两行之间的空隙明显大于行高，说明是分段，补一个空行。翻译时按段落理解会准很多。
+        var sb = new StringBuilder();
+        for (int i = 0; i < lines.Count; i++)
+        {
+            if (i > 0)
+            {
+                var (a, b) = (lines[i - 1].Box, lines[i].Box);
+                double gap = b.Y - (a.Y + a.Height);
+                double lineHeight = Math.Max(1, Math.Min(a.Height, b.Height));
+                // 网页正文行距常到 1.75 倍，字框之间的空隙约 0.75 个字高；段间距一般再多出一个字高以上。
+                sb.Append(gap > lineHeight * 1.2 ? "\r\n\r\n" : "\r\n");
+            }
+            sb.Append(lines[i].Text);
+        }
+        return sb.ToString();
     }
 
     static Windows.Foundation.Rect Bounds(OcrLine line)
@@ -86,7 +126,24 @@ static class Ocr
             if (sb.Length > 0 && NeedsSpace(sb[sb.Length - 1], w[0])) sb.Append(' ');
             sb.Append(w);
         }
-        return sb.ToString();
+        return FixFullwidth(sb.ToString());
+    }
+
+    /// <summary>
+    /// 中文引擎常把西文里的标点认成全角：“2．0”“3，000”“10：30”。
+    /// 两侧都是半角字母数字时，换回半角。
+    /// </summary>
+    static string FixFullwidth(string s)
+    {
+        if (s.Length < 3) return s;
+        var chars = s.ToCharArray();
+        for (int i = 1; i < chars.Length - 1; i++)
+        {
+            char half = chars[i] switch { '\uFF0E' => '.', '\uFF0C' => ',', '\uFF1A' => ':', '\uFF0F' => '/', _ => '\0' };
+            if (half != '\0' && char.IsAsciiLetterOrDigit(chars[i - 1]) && char.IsAsciiLetterOrDigit(chars[i + 1]))
+                chars[i] = half;
+        }
+        return new string(chars);
     }
 
     static bool IsCjk(char c) => c >= 0x2E80;

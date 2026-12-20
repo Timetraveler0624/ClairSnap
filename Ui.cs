@@ -1,6 +1,4 @@
 using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
-using System.Runtime.InteropServices;
 
 namespace ClairSnap;
 
@@ -14,7 +12,8 @@ static class Ui
     public static readonly Color Muted = Color.FromArgb(128, 128, 124);
     public static readonly Color Light = Color.FromArgb(236, 236, 236);
 
-    public const string FontFamily = "Microsoft YaHei UI";
+    /// <summary>中文界面用微软雅黑；英文界面用 Segoe UI，西文字形更舒服。</summary>
+    public static string FontFamily => L.Zh ? "Microsoft YaHei UI" : "Segoe UI";
 
     public static GraphicsPath RoundRect(RectangleF r, float radius)
     {
@@ -47,31 +46,20 @@ static class Ui
         return b;
     }
 
-    [DllImport("user32.dll")]
-    static extern bool DestroyIcon(IntPtr handle);
+    static Icon? icon, trayIcon;
 
-    static Icon? icon;
-    public static Icon AppIcon => icon ??= MakeIcon();
+    /// <summary>
+    /// 图标来自嵌入的 assets/ClairSnap.ico（由 tools/make-icon.ps1 生成），里面每个尺寸都单独画过。
+    /// Icon 对象保留整个 ico 的数据，窗口取大小图标时会各自挑最合适的那张。
+    /// </summary>
+    public static Icon AppIcon => icon ??= LoadIcon();
 
-    // 一块圆角炭灰底，两只对角的取景框角。
-    static Icon MakeIcon()
+    /// <summary>托盘按系统小图标尺寸取（125% 缩放是 20px，150% 是 24px），高缩放屏幕上也清晰。</summary>
+    public static Icon TrayIcon => trayIcon ??= new Icon(AppIcon, SystemInformation.SmallIconSize);
+
+    static Icon LoadIcon()
     {
-        using var bmp = new Bitmap(32, 32, PixelFormat.Format32bppArgb);
-        using (var g = Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(Color.Transparent);
-            using (var bg = new SolidBrush(Color.FromArgb(52, 52, 52)))
-            using (var path = RoundRect(new RectangleF(1, 1, 30, 30), 7))
-                g.FillPath(bg, path);
-            using var pen = new Pen(Light, 2.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
-            g.DrawLines(pen, new PointF[] { new(8, 15), new(8, 8), new(15, 8) });
-            g.DrawLines(pen, new PointF[] { new(24, 17), new(24, 24), new(17, 24) });
-        }
-        var h = bmp.GetHicon();
-        using var tmp = Icon.FromHandle(h);
-        var owned = (Icon)tmp.Clone();
-        DestroyIcon(h);
-        return owned;
+        using var stream = typeof(Ui).Assembly.GetManifestResourceStream("ClairSnap.ico");
+        return stream != null ? new Icon(stream) : SystemIcons.Application;
     }
 }

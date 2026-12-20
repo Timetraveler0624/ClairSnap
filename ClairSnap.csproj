@@ -10,7 +10,21 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>ClairSnap</RootNamespace>
     <AssemblyName>ClairSnap</AssemblyName>
-    <Version>0.1.0</Version>
+    <ApplicationIcon>assets\ClairSnap.ico</ApplicationIcon>
+    <!-- 只带中英两种框架资源，其余语言的 WinForms 资源 dll 不打包 -->
+    <SatelliteResourceLanguages>en;zh-Hans</SatelliteResourceLanguages>
+
+    <Version>1.0.0</Version>
+    <Product>ClairSnap</Product>
+    <Company>Dango</Company>
+    <Authors>Dango &amp; Clair</Authors>
+    <Description>ClairSnap · Screenshot, offline OCR and translation</Description>
+    <Copyright>Copyright © 2026 Dango</Copyright>
+    <RepositoryUrl>https://github.com/Timetraveler0624/ClairSnap</RepositoryUrl>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="assets\ClairSnap.ico" LogicalName="ClairSnap.ico" />
+  </ItemGroup>
 
 </Project>

@@ -12,6 +12,9 @@ sealed class CaptureOverlay : Form
     /// <summary>选区图像、选区在屏幕上的位置、是否要翻译。</summary>
     public event Action<Bitmap, Rectangle, bool>? Extract;
 
+    /// <summary>贴图：选区图像、选区在屏幕上的位置。</summary>
+    public event Action<Bitmap, Rectangle>? Pin;
+
     sealed class Tool
     {
         public required string Text;
@@ -32,6 +35,7 @@ sealed class CaptureOverlay : Form
     readonly List<Tool> tools;
 
     Font? font;
+    float fontScale;
     Rectangle sel, bar;
     Mode mode;
     Edge resizing;
@@ -39,9 +43,37 @@ sealed class CaptureOverlay : Form
     Rectangle selAtDown;
     int hover = -1;
 
-    float S => DeviceDpi / 96f;
+    /// <summary>
+    /// 界面缩放跟着“当前在看的那块屏”走：没有选区时是鼠标所在的屏，有选区时是选区中心所在的屏。
+    /// 遮罩横跨所有屏幕，窗体自己的 DeviceDpi 只代表其中一块，混合缩放时不能用。
+    /// </summary>
+    float S = 1f;
     bool HasSel => sel.Width >= 2 && sel.Height >= 2;
-    Font UiFont => font ??= new Font(Ui.FontFamily, 12.5f * S, FontStyle.Regular, GraphicsUnit.Pixel);
+
+    Font UiFont
+    {
+        get
+        {
+            if (font == null || fontScale != S)
+            {
+                font?.Dispose();
+                font = new Font(Ui.FontFamily, 12.5f * S, FontStyle.Regular, GraphicsUnit.Pixel);
+                fontScale = S;
+            }
+            return font;
+        }
+    }
+
+    /// <summary>窗体坐标 → 屏幕坐标。</summary>
+    Point ToScreen(Point p) => new(p.X + screen.X, p.Y + screen.Y);
+
+    /// <summary>某一点（窗体坐标）所在显示器的范围（窗体坐标）。</summary>
+    Rectangle MonitorAt(Point p)
+    {
+        var r = Screen.FromPoint(ToScreen(p)).Bounds;
+        r.Offset(-screen.X, -screen.Y);
+        return r;
+    }
 
     public CaptureOverlay(Settings settings)
     {
@@ -74,18 +106,29 @@ sealed class CaptureOverlay : Form
 
         tools = new()
         {
-            new Tool { Text = "提取文字", Run = () => Emit(false) },
-            new Tool { Text = "翻译", Run = () => Emit(true) },
-            new Tool { Text = "保存", Run = Save },
-            new Tool { Text = "取消", Run = Close, GapBefore = true },
-            new Tool { Text = "复制", Run = Copy, Primary = true },
+            new Tool { Text = L.T("提取文字", "Text"), Run = () => Emit(false) },
+            new Tool { Text = L.T("翻译", "Translate"), Run = () => Emit(true) },
+            new Tool { Text = L.T("贴图", "Pin"), Run = EmitPin },
+            new Tool { Text = L.T("保存", "Save"), Run = Save },
+            new Tool { Text = L.T("取消", "Cancel"), Run = Close, GapBefore = true },
+            new Tool { Text = L.T("复制", "Copy"), Run = Copy, Primary = true },
         };
+
+        S = Dpi.ScaleAt(Cursor.Position);
     }
 
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);
         Activate();
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        // 遮罩横跨多块缩放不同的屏幕时，系统会按“窗体主要落在哪块屏”发 DPI 变化，
+        // WinForms 默认会照着改窗体尺寸，遮罩就和截图错位了。这里吞掉，尺寸始终等于整个虚拟桌面。
+        if (m.Msg == Dpi.WM_DPICHANGED) { m.Result = IntPtr.Zero; return; }
+        base.WndProc(ref m);
     }
 
     // ───────────── 绘制 ─────────────
@@ -123,12 +166,17 @@ sealed class CaptureOverlay : Form
         if (mode == Mode.Idle) DrawToolbar(g);
     }
 
+    Rectangle hintBox;
+
     void DrawHint(Graphics g)
     {
-        const string text = "拖动框选    回车 全屏    Esc 退出";
+        string text = L.T("拖动框选    回车 截整屏    Esc 退出", "Drag to select    Enter  whole screen    Esc  exit");
         var size = TextRenderer.MeasureText(g, text, UiFont, Size.Empty, TextFormatFlags.NoPadding);
         int padX = (int)(16 * S), padY = (int)(9 * S);
-        var box = new Rectangle((screen.Width - size.Width) / 2 - padX, (int)(28 * S), size.Width + padX * 2, size.Height + padY * 2);
+        // 提示放在鼠标所在那块屏的正上方，多屏时不会落在两块屏的接缝上。
+        var mon = MonitorAt(PointToClient(Cursor.Position));
+        var box = new Rectangle(mon.X + (mon.Width - size.Width) / 2 - padX, mon.Y + (int)(28 * S), size.Width + padX * 2, size.Height + padY * 2);
+        hintBox = box;
         FillPill(g, box, Color.FromArgb(230, Ui.Ink));
         TextRenderer.DrawText(g, text, UiFont, box, Color.FromArgb(200, 200, 200), Ui.Ink,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
@@ -165,6 +213,7 @@ sealed class CaptureOverlay : Form
 
     void LayoutToolbar()
     {
+        S = Dpi.ScaleAt(ToScreen(new Point(sel.X + sel.Width / 2, sel.Y + sel.Height / 2)));
         int h = (int)(34 * S), padX = (int)(13 * S), gap = (int)(6 * S), inset = (int)(4 * S);
         int x = inset;
         foreach (var t in tools)
@@ -176,10 +225,12 @@ sealed class CaptureOverlay : Form
         }
         int total = x + inset;
 
-        int left = Math.Clamp(sel.Right - total, 0, Math.Max(0, screen.Width - total));
+        // 工具条夹在选区所在那块屏里，不跑到别的屏上去。
+        var mon = MonitorAt(new Point(sel.X + sel.Width / 2, sel.Y + sel.Height / 2));
+        int left = Math.Clamp(sel.Right - total, mon.Left, Math.Max(mon.Left, mon.Right - total));
         int top = sel.Bottom + gap;
-        if (top + h > screen.Height) top = sel.Top - gap - h;
-        if (top < 0) top = sel.Bottom - gap - h;
+        if (top + h > mon.Bottom) top = sel.Top - gap - h;
+        if (top < mon.Top) top = sel.Bottom - gap - h;
 
         bar = new Rectangle(left, top, total, h);
         foreach (var t in tools) t.Bounds.Offset(left, top);
@@ -305,8 +356,16 @@ sealed class CaptureOverlay : Form
                 break;
 
             case Mode.Idle:
-                int h = HasSel && bar.Contains(p) ? tools.FindIndex(x => x.Bounds.Contains(p)) : -1;
-                Cursor = h >= 0 ? Cursors.Hand : bar.Contains(p) && HasSel ? Cursors.Default : CursorFor(HitTest(p));
+                if (!HasSel)
+                {
+                    Cursor = Cursors.Cross;
+                    // 鼠标换到另一块屏时，提示跟过去。
+                    float s = Dpi.ScaleAt(ToScreen(p));
+                    if (!MonitorAt(p).Contains(hintBox.Location) || s != S) { S = s; Invalidate(); }
+                    return;
+                }
+                int h = bar.Contains(p) ? tools.FindIndex(x => x.Bounds.Contains(p)) : -1;
+                Cursor = h >= 0 ? Cursors.Hand : bar.Contains(p) ? Cursors.Default : CursorFor(HitTest(p));
                 if (h != hover) { hover = h; Invalidate(bar); }
                 return;
         }
@@ -340,12 +399,14 @@ sealed class CaptureOverlay : Form
             case Keys.Enter: if (HasSel) Copy(); else SelectAll(); break;
             case Keys.Control | Keys.C: if (HasSel) Copy(); break;
             case Keys.Control | Keys.S: if (HasSel) Save(); break;
+            case Keys.Control | Keys.P: if (HasSel) EmitPin(); break;
         }
     }
 
+    /// <summary>“整屏”指鼠标所在的那一块屏。</summary>
     void SelectAll()
     {
-        sel = new Rectangle(Point.Empty, screen.Size);
+        sel = MonitorAt(PointToClient(Cursor.Position));
         mode = Mode.Idle;
         LayoutToolbar();
         Invalidate();
@@ -358,30 +419,28 @@ sealed class CaptureOverlay : Form
     void Copy()
     {
         using var img = Crop();
-        Clipboard.SetImage(img);
+        if (!Clip.SetImage(img))
+        {
+            MessageBox.Show(this, L.T("剪贴板被别的程序占着，没复制上。再试一次？", "The clipboard is busy (locked by another app). Try again?"),
+                "ClairSnap", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
         Close();
     }
 
     void Save()
     {
         using var img = Crop();
-        try { Directory.CreateDirectory(settings.SaveFolder); } catch { }
-        using var dlg = new SaveFileDialog
-        {
-            Filter = "PNG 图片|*.png|JPEG 图片|*.jpg",
-            FileName = $"ClairSnap_{DateTime.Now:yyyyMMdd_HHmmss}.png",
-            InitialDirectory = settings.SaveFolder,
-            AddExtension = true,
-        };
-        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        if (ImageFile.SaveWithDialog(this, img, settings)) Close();
+    }
 
-        img.Save(dlg.FileName, dlg.FilterIndex == 2 ? ImageFormat.Jpeg : ImageFormat.Png);
-        var folder = Path.GetDirectoryName(dlg.FileName);
-        if (!string.IsNullOrEmpty(folder) && folder != settings.SaveFolder)
-        {
-            settings.SaveFolder = folder;
-            try { settings.Save(); } catch { }
-        }
+    void EmitPin()
+    {
+        var img = Crop();
+        var onScreen = sel;
+        onScreen.Offset(screen.Location);
+        Hide();
+        Pin?.Invoke(img, onScreen);
         Close();
     }
 

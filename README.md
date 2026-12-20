@@ -1,43 +1,104 @@
 # ClairSnap
 
-常驻托盘的小截图工具。不依赖任何大应用，开机自启后一直在，按快捷键就出来。
+English | [简体中文](README.zh-CN.md)
 
-## 用法
+A small screenshot tool that lives in the Windows tray. Press a shortcut, drag a box, and you can copy it, pin it on screen, pull the text out of it, or translate it. Nothing to open first, nothing to sign up for.
 
-- 默认快捷键 `Alt + Shift + A`，可在设置里改。左键点托盘图标也能截。
-- 拖动框选；选区可拖动、可拉边角调整。回车或双击空白处 = 全屏。
-- 右键：有选区时清掉选区，没有时退出。`Esc` 退出。
-- 工具条：提取文字 · 翻译 · 保存 · 取消 · 复制。双击选区 / 回车 / `Ctrl+C` 都是复制，`Ctrl+S` 保存。
-- 提取文字用 Windows 自带的离线 OCR，不联网、不花钱。
-- 翻译先本地 OCR，再把文字发给 OpenAI 兼容接口（默认 DeepSeek）。结果窗口里原文可以改，改完按「翻译」或 `Ctrl+Enter` 重翻。
+## What it does
 
-## 设置
+- **Capture**: `Alt + Shift + A` (configurable), or left-click the tray icon. Drag to select; move it or pull the edges to adjust. `Enter` takes the whole screen under the cursor.
+- **Copy & save**: double-click, `Enter` or `Ctrl+C` copies; `Ctrl+S` saves as PNG / JPEG.
+- **Pin**: `Ctrl+P` or the Pin button keeps the capture floating on top of every window. Drag to move, scroll to zoom, `Ctrl` + scroll for opacity, double-click or `Esc` to close.
+- **Text**: offline OCR using the recognizer built into Windows. No network, no cost.
+- **Translate**: OCR first, then translate, with the result streaming in beside your selection. The source text is editable; fix it and press `Ctrl+Enter` to translate again.
+- **Translate selection**: select text in any app and press `Alt + Shift + T`. Handy when the text is too long to fit in one screenshot.
 
-右键托盘图标 → 设置。存在 `%APPDATA%\ClairSnap\settings.json`，API Key 用 Windows DPAPI 加密，只有当前用户能解开。
+It stays light: about 12 MB of private memory while idle.
 
-「获取」会调 `GET /models`，读出模型列表、上下文长度、能否看图，以及支持的思考强度（`effort.supported_levels`），
-思考强度作为 `reasoning_effort` 发送。翻译默认 `none`（关闭思考，最快）。
+## Translation engines
 
-## 结构
+| Engine | Needs | Notes |
+|:--|:--|:--|
+| Free machine translation (default) | Nothing | Microsoft Edge's built-in translation endpoint, with Google Translate as automatic fallback. These are not officially documented public APIs and may change; if they stop working, switch to an LLM. |
+| LLM | An API key, or a local model | Any OpenAI-compatible API. Built-in presets: DeepSeek, OpenAI, Gemini, OpenRouter, SiliconFlow and Ollama. Local models (Ollama, LM Studio) need no key, so everything can stay on your machine. |
 
-| 文件 | 职责 |
-| --- | --- |
-| `TrayApp.cs` | 托盘、快捷键、把各部分串起来 |
-| `CaptureOverlay.cs` | 冻屏、框选、工具条；复制和保存在这里完成 |
-| `ResultForm.cs` | 提取文字 / 翻译结果窗口 |
-| `Ocr.cs` | Windows.Media.Ocr 封装 |
-| `Llm.cs` | 模型列表、流式翻译 |
-| `SettingsForm.cs` / `Settings.cs` | 设置窗口与持久化 |
-| `Hotkey.cs` | 全局快捷键、快捷键录入框 |
+## Download
 
-截图本身和“拿截图去做什么”是分开的：`CaptureOverlay` 只通过 `Extract` 事件把图交出去。以后接进 harness，加一个“发给澄澄”的出口即可。
+Get the latest build from [Releases](https://github.com/Timetraveler0624/ClairSnap/releases/latest):
 
-## 构建
+- `ClairSnap-x.y.z-win-x64.exe`: everything included, just run it (about 130 MB).
+- `ClairSnap-x.y.z-win-x64-lite.exe`: much smaller, but needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
+
+There's no installer: put the exe wherever you like and run it. Turn on "Start with Windows" from the tray menu if you want it around all the time.
+
+> [!NOTE]
+> The exe isn't code-signed yet, so the first time you run it Windows SmartScreen may say "Windows protected your PC". Click **More info → Run anyway**.
+
+**Requirements**: Windows 10 2004 (build 19041) or later, x64.
+
+**OCR languages**: Windows recognizes text only in the languages you have installed. To add one, go to *Settings → Time & language → Language & region*, add the language, and make sure its optical character recognition feature is installed. You can choose which language to recognize in ClairSnap's settings; "Auto" prefers Chinese when it's available, because the Chinese recognizer also reads Latin text.
+
+## Shortcuts
+
+| Where | Key | Action |
+|:--|:--|:--|
+| Anywhere | `Alt + Shift + A` | Capture |
+| Anywhere | `Alt + Shift + T` | Translate selected text |
+| Capturing | `Enter` / double-click / `Ctrl+C` | Copy |
+| Capturing | `Ctrl+S` | Save |
+| Capturing | `Ctrl+P` | Pin |
+| Capturing | right-click | Clear selection, or exit if there's none |
+| Capturing | `Esc` | Exit |
+| Pin | scroll / `Ctrl` + scroll | Zoom / opacity |
+| Pin | `Ctrl+0` | Actual size |
+| Pin | double-click / `Esc` | Close |
+| Result window | `Ctrl+Enter` | Translate again |
+
+Both global shortcuts can be changed in Settings. Translate-selection can also be turned off.
+
+## Privacy
+
+- Screenshots never leave your computer. OCR runs locally.
+- Only when you ask for a translation is the **text** sent, to the engine you chose. The image itself is never uploaded.
+- Settings are stored in `%APPDATA%\ClairSnap\settings.json`. The API key is encrypted with Windows DPAPI, so only your Windows account can decrypt it.
+- Translate-selection works the way most selection tools do: it presses `Ctrl+C` for you, reads the clipboard, then puts your previous clipboard contents back.
+- Errors are logged to `%APPDATA%\ClairSnap\log.txt`. The log never contains your API key or any recognized text.
+
+## Uninstall
+
+Exit from the tray menu (turn off "Start with Windows" first if it's on), delete the exe, and delete `%APPDATA%\ClairSnap`.
+
+## Build
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```powershell
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist
 ```
 
-自包含单文件，不依赖系统装没装 .NET。故意不开 `EnableCompressionInSingleFile`：
-压缩版 exe 只有 58 MB，但运行时要把程序集解压进内存，常驻私有内存约 50 MB；不压缩 135 MB，常驻只有约 11 MB。
-常驻工具，内存比硬盘值钱。
+Single-file compression (`EnableCompressionInSingleFile`) is left off on purpose. A compressed exe is less than half the size, but it has to unpack its assemblies into memory at startup, and the resident memory grows by roughly 40 MB. For a tool that stays running all day, memory is worth more than disk space.
+
+| File | Role |
+|:--|:--|
+| `TrayApp.cs` | Tray icon, global shortcuts, ties everything together |
+| `CaptureOverlay.cs` | Freezes the screen, selection, toolbar |
+| `PinForm.cs` | Pinned captures |
+| `ResultForm.cs` | Text / translation window |
+| `Ocr.cs` | Windows.Media.Ocr wrapper |
+| `Translator.cs` | Free machine translation and OpenAI-compatible streaming |
+| `Selection.cs` | Reads the selected text for translate-selection |
+| `SettingsForm.cs` / `Settings.cs` | Settings window and storage |
+| `Hotkey.cs` | Global shortcuts, shortcut recorder |
+| `L.cs` | UI strings (Chinese / English) and target languages |
+
+Windows only: it relies on WinForms and the OCR engine built into Windows.
+
+## Credits
+
+Made by [Dango](https://www.dangolab.com) & Clair.
+
+Dango came up with the idea; Clair wrote the code. Clair is Dango's AI companion, and she's the Clair in the name.
+
+## License
+
+[MIT](LICENSE)

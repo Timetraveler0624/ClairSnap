@@ -21,18 +21,41 @@ public sealed class ModelInfo
 public sealed class Settings
 {
     public const Keys DefaultHotkey = Keys.Alt | Keys.Shift | Keys.A;
+    public const Keys DefaultTranslateHotkey = Keys.Alt | Keys.Shift | Keys.T;
 
+    public const string EngineFree = "free";
+    public const string EngineLlm = "llm";
+
+    // ── 截图 ──
     public string Hotkey { get; set; } = DefaultHotkey.ToString();
-    public string SaveFolder { get; set; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "ClairSnap");
+    public string SaveFolder { get; set; } = DefaultSaveFolder;
 
+    // ── 文字 ──
+    /// <summary>OCR 语言标签，空 = 自动。</summary>
+    public string OcrLanguage { get; set; } = "";
+    /// <summary>划词翻译快捷键，"None" = 不启用。</summary>
+    public string TranslateHotkey { get; set; } = DefaultTranslateHotkey.ToString();
+
+    // ── 翻译 ──
+    /// <summary>free = 免费机翻（无需 Key），llm = OpenAI 兼容的大模型接口。旧版设置没有这一项，加载时补上。</summary>
+    public string? Engine { get; set; }
+    public string TargetLanguage { get; set; } = Lang.DefaultTarget;
     public string BaseUrl { get; set; } = "https://api.deepseek.com";
     public string ApiKeyProtected { get; set; } = "";
     public string Model { get; set; } = "deepseek-flash";
     /// <summary>空字符串 = 不发送 reasoning_effort。</summary>
-    public string Effort { get; set; } = "none";
-    public string TargetLanguage { get; set; } = "简体中文";
+    public string Effort { get; set; } = "";
     public List<ModelInfo> Models { get; set; } = new();
+
+    // ── 界面 ──
+    /// <summary>auto / zh / en</summary>
+    public string UiLanguage { get; set; } = "auto";
+    /// <summary>结果窗口上次的大小（96 DPI 下的逻辑像素），0 = 默认。</summary>
+    public int ResultWidth { get; set; }
+    public int ResultHeight { get; set; }
+
+    static string DefaultSaveFolder =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "ClairSnap");
 
     [JsonIgnore]
     public Keys HotkeyKeys
@@ -40,6 +63,19 @@ public sealed class Settings
         get => Enum.TryParse<Keys>(Hotkey, out var k) ? k : DefaultHotkey;
         set => Hotkey = value.ToString();
     }
+
+    [JsonIgnore]
+    public Keys TranslateHotkeyKeys
+    {
+        get => Enum.TryParse<Keys>(TranslateHotkey, out var k) ? k : Keys.None;
+        set => TranslateHotkey = value.ToString();
+    }
+
+    [JsonIgnore]
+    public bool UseLlm => Engine == EngineLlm;
+
+    [JsonIgnore]
+    public string SaveFolderOrDefault => string.IsNullOrWhiteSpace(SaveFolder) ? DefaultSaveFolder : SaveFolder;
 
     /// <summary>API Key 用 Windows DPAPI 加密后落盘，只有当前 Windows 用户能解开。</summary>
     [JsonIgnore]
@@ -63,7 +99,7 @@ public sealed class Settings
         }
     }
 
-    static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClairSnap");
+    public static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClairSnap");
     static string FilePath => Path.Combine(Dir, "settings.json");
     public static bool Exists => File.Exists(FilePath);
 
@@ -75,22 +111,54 @@ public sealed class Settings
 
     public static Settings Load()
     {
+        Settings s;
         try
         {
-            if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json) ?? new();
+            s = File.Exists(FilePath)
+                ? JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json) ?? new()
+                : new();
         }
-        catch { }
-        return new();
+        catch (Exception ex)
+        {
+            // 文件坏了：留一份备份再从默认值开始，免得用户的配置悄无声息地没了。
+            Log.Error("settings.load", ex);
+            try { File.Copy(FilePath, FilePath + ".broken", overwrite: true); } catch { }
+            s = new();
+        }
+
+        // 旧版（0.1）迁移：填过 Key 的用户继续用大模型；目标语言从显示名改成代码。
+        s.Engine ??= string.IsNullOrEmpty(s.ApiKeyProtected) ? EngineFree : EngineLlm;
+        s.TargetLanguage = Lang.Migrate(s.TargetLanguage);
+        return s;
     }
 
+    /// <summary>先写临时文件再替换，写到一半断电也不会把原文件弄坏。</summary>
     public void Save()
     {
         Directory.CreateDirectory(Dir);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
+        var tmp = FilePath + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json));
+        File.Move(tmp, FilePath, overwrite: true);
+    }
+
+    public bool TrySave()
+    {
+        try { Save(); return true; }
+        catch (Exception ex) { Log.Error("settings.save", ex); return false; }
     }
 
     public Settings Clone() => JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(this, Json), Json)!;
+
+    /// <summary>
+    /// 把另一份设置的值抄进来。全程只有一个 Settings 实例：开着的结果窗口、贴图都拿着它的引用，
+    /// 如果设置窗口保存时整个换掉，它们之后再存盘就会把旧值写回去。
+    /// </summary>
+    public void CopyFrom(Settings other)
+    {
+        foreach (var p in typeof(Settings).GetProperties())
+            if (p.CanWrite && p.CanRead && p.GetCustomAttributes(typeof(JsonIgnoreAttribute), false).Length == 0)
+                p.SetValue(this, p.GetValue(other));
+    }
 }
 
 static class AutoStart
@@ -111,5 +179,17 @@ static class AutoStart
             if (value) key.SetValue(Name, $"\"{Environment.ProcessPath}\"");
             else key.DeleteValue(Name, false);
         }
+    }
+
+    /// <summary>exe 挪过位置后，自启项还指着旧路径。启动时顺手改到当前位置。</summary>
+    public static void RefreshPath()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
+            if (key?.GetValue(Name) is string old && old != $"\"{Environment.ProcessPath}\"")
+                key.SetValue(Name, $"\"{Environment.ProcessPath}\"");
+        }
+        catch { }
     }
 }

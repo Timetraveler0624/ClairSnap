@@ -1,12 +1,15 @@
 namespace ClairSnap;
 
-/// <summary>提取文字 / 翻译的结果窗口。原文可编辑，改完再翻译。</summary>
+/// <summary>
+/// 提取文字 / 翻译的结果窗口。两种来源：截图（先 OCR）或划词（直接拿到文字）。
+/// 原文可编辑，改完按「翻译」或 Ctrl+Enter 重翻。
+/// </summary>
 sealed class ResultForm : Form
 {
-    readonly Bitmap image;
+    readonly Bitmap? image;
     readonly Settings settings;
     readonly Rectangle anchor;
-    readonly bool autoTranslate;
+    readonly bool translateMode;
     readonly CancellationTokenSource cts = new();
 
     readonly TableLayoutPanel layout;
@@ -16,30 +19,41 @@ sealed class ResultForm : Form
     readonly Button translateBtn;
     bool translating;
 
-    public ResultForm(Bitmap image, Rectangle anchor, Settings settings, bool translate)
+    /// <summary>截图来源：先识别文字，translate 为真时接着翻译。</summary>
+    public static ResultForm FromImage(Bitmap image, Rectangle anchor, Settings settings, bool translate) =>
+        new(image, null, anchor, settings, translate);
+
+    /// <summary>划词来源：text 为空时给一个空窗口，可以直接粘贴或输入。</summary>
+    public static ResultForm FromText(string? text, Rectangle anchor, Settings settings) =>
+        new(null, text ?? "", anchor, settings, true);
+
+    ResultForm(Bitmap? image, string? text, Rectangle anchor, Settings settings, bool translate)
     {
         this.image = image;
         this.anchor = anchor;
         this.settings = settings;
-        autoTranslate = translate;
+        translateMode = translate;
 
         SuspendLayout();
         AutoScaleDimensions = new SizeF(96f, 96f);
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font(Ui.FontFamily, 10f);
-        Text = translate ? "翻译 · ClairSnap" : "提取文字 · ClairSnap";
+        Text = translate ? L.T("翻译 · ClairSnap", "Translate · ClairSnap") : L.T("提取文字 · ClairSnap", "Text · ClairSnap");
         Icon = Ui.AppIcon;
         BackColor = Ui.Paper;
         StartPosition = FormStartPosition.Manual;
         TopMost = true;
         KeyPreview = true;
         MinimumSize = new Size(360, 220);
-        ClientSize = new Size(520, translate ? 440 : 280);
+        int w = settings.ResultWidth >= 360 ? settings.ResultWidth : 520;
+        int h = settings.ResultHeight >= 220 ? settings.ResultHeight : 440;
+        ClientSize = new Size(w, translate ? h : Math.Min(h, 280));
 
         src = Box();
+        if (text != null) src.Text = text.Replace("\r\n", "\n").Replace("\n", "\r\n");
         dst = Box();
         dst.ReadOnly = true;
-        dst.PlaceholderText = "译文会出现在这里";
+        dst.PlaceholderText = L.T("译文会出现在这里", "The translation will appear here");
 
         var srcWrap = Wrap(src);
         dstWrap = Wrap(dst);
@@ -47,12 +61,12 @@ sealed class ResultForm : Form
 
         status = new Label { AutoSize = true, ForeColor = Ui.Muted, Anchor = AnchorStyles.Left, Margin = new Padding(2, 0, 0, 0) };
 
-        var copySrc = Ui.Button("复制原文");
-        translateBtn = Ui.Button("翻译");
-        var copyDst = Ui.Button("复制译文", primary: true);
-        copySrc.Click += (_, _) => CopyText(src.Text, "原文已复制");
+        var copySrc = Ui.Button(L.T("复制原文", "Copy source"));
+        translateBtn = Ui.Button(L.T("翻译", "Translate"));
+        var copyDst = Ui.Button(L.T("复制译文", "Copy translation"), primary: true);
+        copySrc.Click += (_, _) => CopyText(src.Text, L.T("原文已复制", "Source copied"));
         translateBtn.Click += async (_, _) => await TranslateAsync();
-        copyDst.Click += (_, _) => CopyText(dst.Text, "译文已复制");
+        copyDst.Click += (_, _) => CopyText(dst.Text, L.T("译文已复制", "Translation copied"));
 
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Margin = Padding.Empty, Anchor = AnchorStyles.Right };
         buttons.Controls.AddRange(new Control[] { copySrc, translateBtn, copyDst });
@@ -107,26 +121,39 @@ sealed class ResultForm : Form
     protected override async void OnShown(EventArgs e)
     {
         base.OnShown(e);
-        status.Text = "识别中…";
+        Activate();
+        src.Select(0, 0); // 获得焦点时不要全选原文
         try
         {
-            src.Text = await Ocr.RecognizeAsync(image);
+            if (image != null)
+            {
+                status.Text = L.T("识别中…", "Recognizing…");
+                string text = await Ocr.RecognizeAsync(image, settings.OcrLanguage);
+                if (IsDisposed) return;
+                src.Text = text;
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    status.Text = L.T("没认出文字", "No text found");
+                    return;
+                }
+                status.Text = L.T($"{CountChars(text)} 字", $"{CountChars(text)} characters");
+                src.SelectionStart = 0;
+            }
+            if (translateMode && src.Text.Trim().Length > 0) await TranslateAsync();
+            else if (image == null)
+            {
+                status.Text = L.T("没取到选中的文字。粘贴或输入后按 Ctrl+Enter 翻译", "Nothing selected. Paste or type, then Ctrl+Enter");
+                src.Focus();
+            }
         }
         catch (Exception ex)
         {
-            status.Text = "识别失败：" + ex.Message;
-            return;
+            Log.Error("ocr", ex);
+            if (!IsDisposed) status.Text = L.T("识别失败：", "Recognition failed: ") + ex.Message;
         }
-        if (IsDisposed) return;
-        if (string.IsNullOrWhiteSpace(src.Text))
-        {
-            status.Text = "没认出文字";
-            return;
-        }
-        status.Text = $"{src.Text.Replace("\r\n", "").Length} 字";
-        src.SelectionStart = 0;
-        if (autoTranslate) await TranslateAsync();
     }
+
+    static int CountChars(string s) => s.Count(c => !char.IsWhiteSpace(c));
 
     void ShowTranslation()
     {
@@ -143,33 +170,35 @@ sealed class ResultForm : Form
         if (translating) return;
         var text = src.Text.Trim();
         if (text.Length == 0) return;
-        if (string.IsNullOrEmpty(settings.ApiKey))
-        {
-            status.Text = "还没填 API Key：右键托盘图标 → 设置";
-            return;
-        }
 
         ShowTranslation();
         dst.Clear();
         translating = true;
         translateBtn.Enabled = false;
-        status.Text = "翻译中…";
+        string busy = L.T("翻译中…", "Translating…"), thinking = L.T("思考中…", "Thinking…");
+        status.Text = busy;
         try
         {
-            await Llm.TranslateAsync(text, settings,
-                onText: piece =>
+            var engine = await Translator.RunAsync(text, settings, new TranslateCallbacks(
+                OnText: piece =>
                 {
-                    if (status.Text != "翻译中…") status.Text = "翻译中…";
+                    if (IsDisposed) return;
+                    if (status.Text != busy) status.Text = busy;
                     dst.AppendText(piece.Replace("\r\n", "\n").Replace("\n", "\r\n"));
                 },
-                onThinking: () => { if (status.Text != "思考中…") status.Text = "思考中…"; },
+                OnThinking: () => { if (!IsDisposed && status.Text != thinking) status.Text = thinking; }),
                 cts.Token);
-            status.Text = "完成";
+            if (!IsDisposed) status.Text = L.T("完成", "Done") + " · " + engine;
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
+        catch (OperationCanceledException)
+        {
+            if (!IsDisposed) status.Text = L.T("翻译超时了", "Translation timed out");
+        }
         catch (Exception ex)
         {
-            if (!IsDisposed) status.Text = "翻译失败：" + ex.Message;
+            Log.Error("translate", ex);
+            if (!IsDisposed) status.Text = L.T("翻译失败：", "Translation failed: ") + ex.Message;
         }
         finally
         {
@@ -181,8 +210,7 @@ sealed class ResultForm : Form
     void CopyText(string text, string done)
     {
         if (string.IsNullOrEmpty(text)) return;
-        Clipboard.SetText(text);
-        status.Text = done;
+        status.Text = Clip.SetText(text) ? done : L.T("剪贴板被占用，没复制上", "Clipboard is busy, not copied");
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -192,10 +220,27 @@ sealed class ResultForm : Form
         else if (e.KeyData == (Keys.Control | Keys.Enter)) { e.SuppressKeyPress = true; _ = TranslateAsync(); }
     }
 
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        // 记住窗口大小（只记带译文的窗口，那是用户真正会去拖的）。存成 96 DPI 下的逻辑像素。
+        if ((translateMode || dstWrap.Visible) && WindowState == FormWindowState.Normal)
+        {
+            float s = DeviceDpi / 96f;
+            int w = (int)(ClientSize.Width / s), h = (int)(ClientSize.Height / s);
+            if (w != settings.ResultWidth || h != settings.ResultHeight)
+            {
+                settings.ResultWidth = w;
+                settings.ResultHeight = h;
+                settings.TrySave();
+            }
+        }
+        base.OnFormClosing(e);
+    }
+
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         cts.Cancel();
-        image.Dispose();
+        image?.Dispose();
         base.OnFormClosed(e);
     }
 }
