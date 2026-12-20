@@ -30,7 +30,7 @@ public sealed class ProviderProfile
 public sealed class Settings
 {
     public const Keys DefaultHotkey = Keys.Alt | Keys.Shift | Keys.A;
-    public const Keys DefaultTranslateHotkey = Keys.Alt | Keys.S;
+    public const Keys DefaultTranslateHotkey = Keys.Alt | Keys.Q;
 
     public const string EngineFree = "free";
     public const string EngineLlm = "llm";

@@ -11,7 +11,7 @@ A small screenshot tool that lives in the Windows tray. Press a shortcut, drag a
 - **Pin**: `Ctrl+P` or the Pin button keeps the capture floating above every window, handy for copying numbers or checking against a design. Drag to move, scroll to zoom, `Ctrl` + scroll for opacity. Close it with the × in the corner, a double-click or `Esc`; the right-click menu closes all pins at once.
 - **Text**: offline OCR using the free recognizer built into Windows.
 - **Translate**: OCR, then translate, with the result streaming in beside your selection. The source text is editable; press `Ctrl+Enter` to translate again.
-- **Translate selection**: select text in any app and press `Alt + S`. Great for long passages.
+- **Translate selection**: select text in any app and press `Alt + Q`. Great for long passages.
 
 About 12 MB of private memory while idle.
 
@@ -43,7 +43,7 @@ Portable: put the exe anywhere and run it. Turn on "Start with Windows" from the
 | Where | Key | Action |
 |:--|:--|:--|
 | Anywhere | `Alt + Shift + A` | Capture |
-| Anywhere | `Alt + S` | Translate selected text |
+| Anywhere | `Alt + Q` | Translate selected text |
 | Capturing | double-click / `Enter` | Whole screen with no selection, copy with one |
 | Capturing | `Ctrl+C` | Copy |
 | Capturing | `Ctrl+S` | Save |
