@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="ClairSnap 数据流向与本地隐私边界示意图">
+  <title>ClairSnap 数据流向与本地隐私边界示意图</title>
+  <defs>
+    <marker id="arr-light" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#787872" />
+    </marker>
+    <marker id="arr-accent-light" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#C4955F" />
+    </marker>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="358" rx="16" fill="#F4F4F0" stroke="#DFDFD9" stroke-width="1.5" />
+
+  <!-- Left zone: Local machine -->
+  <rect x="20" y="20" width="746" height="320" rx="12" fill="#FAF9F6" stroke="#DEDED8" stroke-width="1.2" />
+  <text x="42" y="50" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="16" font-weight="600" letter-spacing="0.5" fill="#666660">本机离线处理 · 图片永不出设备</text>
+
+  <!-- Right zone: Text-only outbound -->
+  <rect x="812" y="20" width="368" height="320" rx="12" fill="#F1F1EC" stroke="#DEDED8" stroke-width="1.2" />
+  <text x="834" y="50" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="16" font-weight="600" letter-spacing="0.5" fill="#C4955F">仅纯文字按需出站</text>
+
+  <!-- Privacy boundary vertical dashed line -->
+  <line x1="789" y1="24" x2="789" y2="336" stroke="#C4955F" stroke-width="2" stroke-dasharray="6 6" />
+  <rect x="742" y="294" width="94" height="28" rx="6" fill="#F4F4F0" stroke="#C4955F" stroke-width="1.2" />
+  <text x="789" y="313" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="14.5" font-weight="600" fill="#C4955F">隐私边界</text>
+
+  <!-- Node 1: Capture / Selection -->
+  <rect x="40" y="116" width="290" height="148" rx="10" fill="#FFFFFF" stroke="#D6D6D0" stroke-width="1.2" />
+  <text x="62" y="152" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="21" font-weight="600" fill="#262626">快捷键触发</text>
+  <text x="62" y="184" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="17" fill="#666660">Alt+Shift+A 冻屏框选</text>
+  <text x="62" y="210" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="17" fill="#666660">Alt+Q 划词（恢复剪贴板）</text>
+  <rect x="62" y="226" width="234" height="24" rx="5" fill="#EFEFEB" />
+  <text x="73" y="243" font-family="'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="13.5" fill="#4B4B46">CaptureOverlay · Selection</text>
+
+  <!-- Node 2: Copy / Save / Pin -->
+  <rect x="400" y="72" width="336" height="114" rx="10" fill="#FFFFFF" stroke="#D6D6D0" stroke-width="1.2" />
+  <text x="422" y="104" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="20" font-weight="600" fill="#262626">复制 · 保存 · 贴图</text>
+  <text x="422" y="132" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="16.5" fill="#666660">PNG/JPG 落盘 · 置顶贴图</text>
+  <text x="422" y="156" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="16.5" fill="#666660">全程零网络请求</text>
+  <rect x="624" y="84" width="96" height="24" rx="5" fill="#EFEFEB" />
+  <text x="672" y="101" text-anchor="middle" font-family="'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="13.5" fill="#4B4B46">PinForm.cs</text>
+
+  <!-- Node 3: Windows Offline OCR -->
+  <rect x="400" y="206" width="336" height="114" rx="10" fill="#FFFFFF" stroke="#D6D6D0" stroke-width="1.2" />
+  <text x="422" y="238" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="20" font-weight="600" fill="#262626">Windows 离线 OCR</text>
+  <text x="422" y="266" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="16.5" fill="#666660">2× 放大 · 段落空行还原</text>
+  <text x="422" y="290" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="16.5" fill="#666660">中英混排自动双引擎纠偏</text>
+  <rect x="648" y="218" width="72" height="24" rx="5" fill="#EFEFEB" />
+  <text x="684" y="235" text-anchor="middle" font-family="'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="13.5" fill="#4B4B46">Ocr.cs</text>
+
+  <!-- Node 4: Streaming Translation -->
+  <rect x="832" y="100" width="328" height="184" rx="10" fill="#FFFFFF" stroke="#D6D6D0" stroke-width="1.2" />
+  <text x="854" y="136" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="21" font-weight="600" fill="#262626">流式翻译路由</text>
+  <text x="854" y="168" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="16.5" fill="#666660">免费机翻：Edge → Google 兜底</text>
+  <text x="854" y="194" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="16.5" fill="#666660">OpenAI 兼容 API（DPAPI 加密 Key）</text>
+  <rect x="854" y="212" width="288" height="30" rx="6" fill="#F3ECE2" />
+  <text x="866" y="232" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="14.2" font-weight="500" fill="#C4955F">接 Ollama / LM Studio 时文字亦留本机</text>
+  <rect x="854" y="250" width="124" height="24" rx="5" fill="#EFEFEB" />
+  <text x="916" y="267" text-anchor="middle" font-family="'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="13.5" fill="#4B4B46">Translator.cs</text>
+
+  <!-- Arrows -->
+  <path d="M 330 164 L 365 164 L 365 128 L 396 128" fill="none" stroke="#787872" stroke-width="1.8" marker-end="url(#arr-light)" />
+  <path d="M 330 214 L 365 214 L 365 262 L 396 262" fill="none" stroke="#787872" stroke-width="1.8" marker-end="url(#arr-light)" />
+  <!-- Crossing boundary: clean horizontal bridge -->
+  <path d="M 736 242 L 764 242 L 764 192 L 828 192" fill="none" stroke="#C4955F" stroke-width="2" marker-end="url(#arr-accent-light)" />
+  <rect x="747" y="148" width="84" height="26" rx="6" fill="#F4F4F0" stroke="#C4955F" stroke-width="1" />
+  <text x="789" y="166" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="14" font-weight="600" fill="#C4955F">仅纯文本</text>
+</svg>

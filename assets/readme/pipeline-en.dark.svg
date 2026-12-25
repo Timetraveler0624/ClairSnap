@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="ClairSnap data flow and local privacy boundary diagram">
+  <title>ClairSnap data flow and local privacy boundary diagram</title>
+  <defs>
+    <marker id="arr-dark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#8B929E" />
+    </marker>
+    <marker id="arr-accent-dark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#D8B07C" />
+    </marker>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="358" rx="16" fill="#131519" stroke="#282C34" stroke-width="1.5" />
+
+  <!-- Left zone: Local machine -->
+  <rect x="20" y="20" width="746" height="320" rx="12" fill="#181B21" stroke="#2C313B" stroke-width="1.2" />
+  <text x="42" y="50" font-family="'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="16" font-weight="600" letter-spacing="0.5" fill="#A3A8B2">LOCAL ON YOUR PC · IMAGES NEVER LEAVE</text>
+
+  <!-- Right zone: Text-only outbound -->
+  <rect x="812" y="20" width="368" height="320" rx="12" fill="#1E222A" stroke="#2C313B" stroke-width="1.2" />
+  <text x="834" y="50" font-family="'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="16" font-weight="600" letter-spacing="0.5" fill="#D8B07C">TEXT ONLY · OPTIONAL CLOUD</text>
+
+  <!-- Privacy boundary vertical dashed line -->
+  <line x1="789" y1="24" x2="789" y2="336" stroke="#D8B07C" stroke-width="2" stroke-dasharray="6 6" />
+  <rect x="742" y="294" width="94" height="28" rx="6" fill="#131519" stroke="#D8B07C" stroke-width="1.2" />
+  <text x="789" y="313" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="14.5" font-weight="600" fill="#D8B07C">BOUNDARY</text>
+
+  <!-- Node 1: Capture / Selection -->
+  <rect x="40" y="116" width="290" height="148" rx="10" fill="#21252E" stroke="#343A46" stroke-width="1.2" />
+  <text x="62" y="152" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="21" font-weight="600" fill="#ECECE8">Capture / Select</text>
+  <text x="62" y="184" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="17" fill="#A3A8B2">Alt+Shift+A screen box</text>
+  <text x="62" y="210" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="17" fill="#A3A8B2">Alt+Q text (restores clip)</text>
+  <rect x="62" y="226" width="234" height="24" rx="5" fill="#2B303B" />
+  <text x="73" y="243" font-family="'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="13.5" fill="#D0D4DC">CaptureOverlay · Selection</text>
+
+  <!-- Node 2: Copy / Save / Pin -->
+  <rect x="400" y="72" width="336" height="114" rx="10" fill="#21252E" stroke="#343A46" stroke-width="1.2" />
+  <text x="422" y="104" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="20" font-weight="600" fill="#ECECE8">Copy · Save · Pin</text>
+  <text x="422" y="132" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="16.5" fill="#A3A8B2">PNG/JPG · Always-on-top</text>
+  <text x="422" y="156" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="16.5" fill="#A3A8B2">100% offline, zero network</text>
+  <rect x="624" y="84" width="96" height="24" rx="5" fill="#2B303B" />
+  <text x="672" y="101" text-anchor="middle" font-family="'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="13.5" fill="#D0D4DC">PinForm.cs</text>
+
+  <!-- Node 3: Windows Offline OCR -->
+  <rect x="400" y="206" width="336" height="114" rx="10" fill="#21252E" stroke="#343A46" stroke-width="1.2" />
+  <text x="422" y="238" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="20" font-weight="600" fill="#ECECE8">Windows Offline OCR</text>
+  <text x="422" y="266" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="16.5" fill="#A3A8B2">2x upscale · paragraph gaps</text>
+  <text x="422" y="290" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="16.5" fill="#A3A8B2">CJK + Latin dual-pass fix</text>
+  <rect x="648" y="218" width="72" height="24" rx="5" fill="#2B303B" />
+  <text x="684" y="235" text-anchor="middle" font-family="'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="13.5" fill="#D0D4DC">Ocr.cs</text>
+
+  <!-- Node 4: Streaming Translation -->
+  <rect x="832" y="100" width="328" height="184" rx="10" fill="#21252E" stroke="#343A46" stroke-width="1.2" />
+  <text x="854" y="136" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="21" font-weight="600" fill="#ECECE8">Streaming Translation</text>
+  <text x="854" y="168" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="16.5" fill="#A3A8B2">Free: Edge → Google fallback</text>
+  <text x="854" y="194" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="16.5" fill="#A3A8B2">OpenAI-compatible (DPAPI key)</text>
+  <rect x="854" y="212" width="288" height="30" rx="6" fill="#2A251F" />
+  <text x="866" y="232" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="14.2" font-weight="500" fill="#D8B07C">Ollama / LM Studio keeps text local too</text>
+  <rect x="854" y="250" width="124" height="24" rx="5" fill="#2B303B" />
+  <text x="916" y="267" text-anchor="middle" font-family="'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="13.5" fill="#D0D4DC">Translator.cs</text>
+
+  <!-- Arrows -->
+  <path d="M 330 164 L 365 164 L 365 128 L 396 128" fill="none" stroke="#8B929E" stroke-width="1.8" marker-end="url(#arr-dark)" />
+  <path d="M 330 214 L 365 214 L 365 262 L 396 262" fill="none" stroke="#8B929E" stroke-width="1.8" marker-end="url(#arr-dark)" />
+  <!-- Crossing boundary: clean horizontal bridge -->
+  <path d="M 736 242 L 764 242 L 764 192 L 828 192" fill="none" stroke="#D8B07C" stroke-width="2" marker-end="url(#arr-accent-dark)" />
+  <rect x="747" y="148" width="84" height="26" rx="6" fill="#131519" stroke="#D8B07C" stroke-width="1" />
+  <text x="789" y="166" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif" font-size="14" font-weight="600" fill="#D8B07C">Text only</text>
+</svg>
